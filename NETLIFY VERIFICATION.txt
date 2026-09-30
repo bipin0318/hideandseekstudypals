@@ -1,0 +1,56 @@
+Netlify + Firebase verification — 2026-09-29
+
+39 checks passed with the real Firestore emulator and simulated private file storage.
+- Existing passwords migrated and separate devices sign in
+- Session is HttpOnly and not returned to JavaScript
+- Teacher homework appears on a different device
+- Student submission appears in teacher portal
+- Draft checked work stays private
+- Other family cannot access submitted file
+- Published result and checked PDF shared across devices
+- Attendance visible to family on another device
+- Stale attendance cannot overwrite a newer sheet
+- Exams share the same cloud records
+- Storage failure never reports a saved upload
+- Family cannot alter accounts
+- Cross-site writes rejected
+- Private seed, credentials and server files are not web-accessible
+- Unchanged UI signs in with server cookie after page refresh
+- Hosted page does not load browser database or private seed
+- Cloud PDF preview renders all pages
+- Server restart retains shared records and login
+- Class and schedule edits visible across devices
+- Concurrent edits cannot silently overwrite each other
+- Failed checked-file replacement preserves the published original
+- Hosted sign-in UI matches original at desktop and phone widths
+- Existing sign-in form works with the hosted backend
+- Large PDF uploads bypass Netlify body limit through private storage
+- Large PDF downloads return every byte
+- Large handwritten annotations save without Firestore document size failures
+- Another device receives all saved annotation pages
+- Large backup downloads use private transfers
+- Large backup restore preserves files and revokes old sessions
+- Cloud backup includes all records and private files
+- Backup restricted to administrator
+- Failed login attempts are limited across requests
+- Invalid restore leaves shared data intact
+- Cloud restore revokes all previous sessions
+- Cloud restore recovers checked PDF and school records
+- Password change works on the server
+- Changed password ends the old session
+- New password signs in on another device
+- No browser script errors
+
+Netlify API and scheduled cleanup bundles built successfully.
+Bundled API signs in against Firestore; bundled SQLite backup reader loads.
+Live Supabase private signed upload/download and CORS passed; temporary test file removed.
+
+Not yet verified: user Firebase project, actual Netlify deployment, live cross-device cutover.
+No Firebase private key has been supplied yet. No live school data has been migrated.
+
+LIVE FIREBASE SETUP COMPLETED — 2026-09-30
+Copied 1 administrator and 1 teacher account. Source contained no school records or files.
+Verified source school data and password hashes match Firebase.
+Existing administrator password successfully signed in against live Firebase; verification signed out.
+Netlify environment import file saved separately as NETLIFY-ENV-PRIVATE.env (secret, excluded from ZIP).
+Netlify deployment and live cross-device checks are still pending.

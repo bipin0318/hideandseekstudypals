@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hide and Seek · Study Pals</title>
+    <meta
+      name="description"
+      content="Your classes, learning materials, and progress in one happy place."
+    />
+    <script>
+      // Keep asset links local when opening index.html directly.
+      const base = document.createElement("base");
+      base.href = location.protocol === "file:" ? location.href.split("#")[0] : "/";
+      document.head.appendChild(base);
+    </script>
+    <link rel="icon" href="school-logo.png" />
+    <link rel="apple-touch-icon" href="school-logo.png" />
+    <link rel="stylesheet" href="assets/interface.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="assets/interface.js"></script>
+    <script defer src="assets/storage.js"></script>
+    <script defer src="data/initial-data.js"></script>
+    <script defer src="local-data.js"></script>
+    <script defer src="script.js"></script>
+  </head>
+  <body class="antialiased">
+    <!-- All screen content and forms are in script.js. This page also opens from file:///. -->
+    <p id="local-copy-notice" style="margin:0;padding:10px;text-align:center;background:#fff4ce;color:#594600;font:14px sans-serif">Local recovery copy: changes here stay on this device. For shared school work, use your hosted website address. See CLOUD SETUP.md.</p>
+    <div id="app"></div>
+    <noscript><p>Enable JavaScript to use Study Pals.</p></noscript>
+  </body>
+</html>
