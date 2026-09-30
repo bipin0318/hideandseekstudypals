@@ -54,3 +54,10 @@ Verified source school data and password hashes match Firebase.
 Existing administrator password successfully signed in against live Firebase; verification signed out.
 Netlify environment import file saved separately as NETLIFY-ENV-PRIVATE.env (secret, excluded from ZIP).
 Netlify deployment and live cross-device checks are still pending.
+
+PERFORMANCE UPDATE — 30 September 2026
+Observed deployed timings from this laptop: dashboard data 4.17 s, activity log 15.89 s.
+Local before/after comparison against the same live Firebase database: dashboard 916 -> 439 ms; activity log 3399 -> 404 ms, identical response data. These are local comparisons, not post-deployment guarantees.
+Changes: parallel independent reads, request-local read reuse, read-only Firestore transactions for GET requests, activity query limited to displayed 100 entries with parallel name resolution, parallel attendance lookups and login checks, anonymous portal response avoids database connection.
+39 emulator/browser regression checks passed. Netlify bundles built. No school records or credentials changed by this update.
+Deploy the updated archive contents to the existing GitHub repository, preserving folders. Netlify then builds the update. Do not rerun Firebase setup or migration.

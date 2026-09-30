@@ -689,18 +689,6 @@ export function createFirebasePortal(env, requestHeaders) {
     try {
       const u = await currentUser();
       if (!u) return response({ user: null });
-      const settings = await db()
-        .select("settings", {
-          filters: [{ field: "id", op: "=", value: "school" }],
-          or: false,
-          columns: null,
-          first: false,
-          order: "",
-          descending: false,
-          limit: 0,
-        })
-        .then((result) => result.results);
-      const school = settings[0] ? JSON.parse(settings[0].data) : null;
       const user = {
         id: u.id,
         name: u.name,
@@ -709,15 +697,13 @@ export function createFirebasePortal(env, requestHeaders) {
         studentIds: JSON.parse(u.student_ids),
         passwordReminder: !!u.must_change,
       };
-      if (u.role === "admin") await initializeSchool(u);
-      const rs = await records();
-      const visible = rs.filter((r) => canRead(u, r, rs)).map((r) => safeRecord(u, r, rs));
-      const users =
+      // Independent reads share one consistent Firestore snapshot, without serial network waits.
+      const [schoolRow, rs, users, fileRows, readRows] = await Promise.all([
+        db().get("settings", "school"),
+        records(),
         u.role === "admin"
-          ? await db()
+          ? db()
               .select("users", {
-                filters: [],
-                or: false,
                 columns: [
                   "id",
                   "login_id",
@@ -728,39 +714,16 @@ export function createFirebasePortal(env, requestHeaders) {
                   "must_change",
                   "created",
                 ],
-                first: false,
-                order: "",
-                descending: false,
-                limit: 0,
               })
-              .then((result) => result.results)
-          : staff(u)
-            ? [{ id: u.id, name: u.name, role: u.role }]
-            : [];
-      const files = (
-        await db()
-          .select("files", {
-            filters: [],
-            or: false,
-            columns: null,
-            first: false,
-            order: "",
-            descending: false,
-            limit: 0,
-          })
-          .then((result) => result.results)
-      ).filter((f) => canFile(u, f, rs));
-      const reads = await db()
-        .select("notification_reads", {
-          filters: [{ field: "user_id", op: "=", value: u.id }],
-          or: false,
-          columns: ["record_id"],
-          first: false,
-          order: "",
-          descending: false,
-          limit: 0,
-        })
-        .then((result) => result.results);
+              .then((r) => r.results)
+          : Promise.resolve(staff(u) ? [{ id: u.id, name: u.name, role: u.role }] : []),
+        db().rows("files"),
+        db().rows("notification_reads", [{ field: "user_id", op: "=", value: u.id }]),
+      ]);
+      const school = schoolRow ? JSON.parse(schoolRow.data) : null;
+      const visible = rs.filter((r) => canRead(u, r, rs)).map((r) => safeRecord(u, r, rs));
+      const files = fileRows.filter((f) => canFile(u, f, rs));
+      const reads = readRows.map((r) => ({ record_id: r.record_id }));
       return response({
         user,
         records: visible,
@@ -1212,17 +1175,19 @@ export function createFirebasePortal(env, requestHeaders) {
         !["family", "teacher", "admin"].includes(b.portal)
       )
         fail("Check your login ID, password, and portal.", 401);
-      await rateLimit("login:" + loginId);
-      await rateLimit("network:" + (req.headers.get("cf-connecting-ip") || "local"), 80);
-      const u = await db().select("users", {
-        filters: [{ field: "login_id", op: "=", value: loginId }],
-        or: false,
-        columns: null,
-        first: true,
-        order: "",
-        descending: false,
-        limit: 0,
-      });
+      const [, , u] = await Promise.all([
+        rateLimit("login:" + loginId),
+        rateLimit("network:" + (req.headers.get("cf-connecting-ip") || "local"), 80),
+        db().select("users", {
+          filters: [{ field: "login_id", op: "=", value: loginId }],
+          or: false,
+          columns: null,
+          first: true,
+          order: "",
+          descending: false,
+          limit: 0,
+        }),
+      ]);
       const valid = await verifyPassword(b.password, u?.password_hash);
       const roles = b.portal === "family" ? ["student", "parent"] : [b.portal];
       if (!valid || !u?.active || !roles.includes(u.role))

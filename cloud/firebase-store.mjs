@@ -3,6 +3,8 @@
 export function documentStore(firestore, transaction, generation, { overflow } = {}) {
   const cache = new Map(),
     pending = new Map();
+  const reads = new Map(),
+    queries = new Map();
   const collection = (table) =>
     firestore.collection("study_pals_schools").doc(generation).collection(table);
   const reference = (table, id) => collection(table).doc(encodeURIComponent(id));
@@ -18,8 +20,14 @@ export function documentStore(firestore, transaction, generation, { overflow } =
     const k = key(table, id);
     if (pending.has(k)) return pending.get(k)?.row || null;
     if (cache.has(k)) return cache.get(k);
-    const snap = await transaction.get(reference(table, id));
-    const row = snap.exists ? await decode(snap.data()) : null;
+    if (!reads.has(k))
+      reads.set(
+        k,
+        transaction
+          .get(reference(table, id))
+          .then(async (snap) => (snap.exists ? await decode(snap.data()) : null)),
+      );
+    const row = await reads.get(k);
     cache.set(k, row);
     return row;
   }
@@ -42,13 +50,25 @@ export function documentStore(firestore, transaction, generation, { overflow } =
     // Filter unique account/session lookups on the server instead of reading the whole collection.
     if (filters.length === 1 && filters[0].op === "=")
       query = query.where(filters[0].field, "==", filters[0].value);
-    const snap = await transaction.get(query);
-    const found = new Map();
-    for (const doc of snap.docs) {
-      const row = await decode(doc.data());
-      cache.set(key(table, row.id), row);
-      found.set(row.id, row);
-    }
+    const queryKey =
+      table +
+      ":" +
+      (filters.length === 1 && filters[0].op === "=" ? JSON.stringify(filters[0]) : "all");
+    const sourceKey = queries.has(table + ":all") ? table + ":all" : queryKey;
+    if (!queries.has(sourceKey))
+      queries.set(
+        sourceKey,
+        transaction.get(query).then((snap) =>
+          Promise.all(
+            snap.docs.map(async (doc) => {
+              const row = await decode(doc.data());
+              cache.set(key(table, row.id), row);
+              return row;
+            }),
+          ),
+        ),
+      );
+    const found = new Map((await queries.get(sourceKey)).map((row) => [row.id, row]));
     for (const entry of pending.values())
       if (entry.table === table) {
         if (entry.row) found.set(entry.id, entry.row);
@@ -153,19 +173,24 @@ export function documentStore(firestore, transaction, generation, { overflow } =
       return row;
     },
     async auditList() {
-      const audits = (await rows("audit"))
-        .sort((a, b) => b.created.localeCompare(a.created))
-        .slice(0, 100);
-      const result = [];
-      for (const entry of audits)
-        result.push({ ...entry, name: (await get("users", entry.user_id))?.name || null });
+      // Fetch only the displayed entries, then resolve names together within this request.
+      const snapshot = await transaction.get(
+        collection("audit").orderBy("created", "desc").limit(100),
+      );
+      const result = await Promise.all(
+        snapshot.docs.map(async (doc) => {
+          const entry = doc.data();
+          return { ...entry, name: (await get("users", entry.user_id))?.name || null };
+        }),
+      );
       return { results: result };
     },
     async attendance(serialized, classId, userId, created, updated) {
       const incoming = JSON.parse(serialized),
         existing = [];
-      for (const row of incoming) {
-        const old = await get("records", row.id);
+      const previous = await Promise.all(incoming.map((row) => get("records", row.id)));
+      for (const [index, row] of incoming.entries()) {
+        const old = previous[index];
         if (
           (!old && row.version !== 0) ||
           (old && (old.kind !== "attendance" || old.version !== row.version))

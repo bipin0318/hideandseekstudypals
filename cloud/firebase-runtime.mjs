@@ -39,7 +39,7 @@ export function createFirebaseRuntime({ firestore, bucket, transfers, origin }) 
           });
           const portal = createFirebasePortal({ DB: store, BUCKET: files }, fresh.headers);
           const output = await action({ store, files, portal, request: fresh });
-          if (output.commit !== false) await store.flush();
+          if (output.commit !== false && request.method !== "GET") await store.flush();
           if (output.activate)
             tx.set(activeReference(firestore), {
               generation: output.activate,
@@ -47,7 +47,7 @@ export function createFirebaseRuntime({ firestore, bucket, transfers, origin }) 
             });
           return output;
         },
-        { maxAttempts: 3 },
+        request.method === "GET" ? { readOnly: true } : { maxAttempts: 3 },
       );
       await previous?.finish(result.commit !== false);
       return result.response;

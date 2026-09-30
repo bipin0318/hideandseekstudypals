@@ -4,6 +4,12 @@ import { createFirebaseRuntime } from "../../cloud/firebase-runtime.mjs";
 let runtime;
 export default async function handler(request, context) {
   try {
+    if (
+      request.method === "GET" &&
+      new URL(request.url).pathname === "/api/portal" &&
+      !/(?:^|;\s*)school_session=/.test(request.headers.get("cookie") || "")
+    )
+      return Response.json({ user: null }, { headers: { "Cache-Control": "no-store" } });
     const origin = new URL(process.env.APP_ORIGIN || process.env.URL).origin;
     if (!runtime) {
       const client = storageClient();
